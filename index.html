@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Missão IA — O Resgate do Prompt</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            overflow: hidden;
+            font-family: "Segoe UI", sans-serif;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            width: 100vw;
+        }
+
+        .game-container {
+            position: relative;
+            width: 95vw;
+            height: 95vh;
+            max-width: 1200px;
+            max-height: 700px;
+        }
+
+        canvas {
+            background: linear-gradient(180deg, #4facfe 0%, #00f2fe 100%);
+            display: block;
+            width: 100%;
+            height: 100%;
+            border: 3px solid #ffffff;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 30px;
+            color: #2d3748;
+            font-weight: bold;
+            font-size: 22px;
+            display: flex;
+            gap: 30px;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 12px 20px;
+            border-radius: 10px;
+            border: 2px solid #e2e8f0;
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+        }
+
+        #lives {
+            display: flex;
+            gap: 8px;
+        }
+
+        .life {
+            font-size: 28px;
+            color: #e53e3e;
+        }
+
+        #progress {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            color: #2d3748;
+            font-weight: bold;
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 12px 20px;
+            border-radius: 10px;
+            border: 2px solid #e2e8f0;
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+        }
+
+        #questionBox {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            border: 3px solid #4299e1;
+            border-radius: 15px;
+            padding: 30px;
+            width: 450px;
+            text-align: center;
+            display: none;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+            -webkit-backdrop-filter: blur(15px);
+            backdrop-filter: blur(15px);
+        }
+
+        #questionText {
+            font-size: 20px;
+            margin-bottom: 25px;
+            line-height: 1.4;
+            color: #2d3748;
+        }
+
+        #questionBox button {
+            background: linear-gradient(135deg, #4299e1, #3182ce);
+            color: white;
+            font-weight: bold;
+            margin: 10px;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 16px;
+            min-width: 120px;
+            box-shadow: 0 4px 15px rgba(66, 153, 225, 0.3);
+        }
+
+        #questionBox button:hover {
+            background: linear-gradient(135deg, #3182ce, #2c5aa0);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(66, 153, 225, 0.4);
+        }
+
+        #startBtn {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #4299e1, #3182ce);
+            border: none;
+            color: white;
+            font-weight: bold;
+            padding: 18px 32px;
+            border-radius: 12px;
+            font-size: 22px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 10px 25px rgba(66, 153, 225, 0.4);
+            z-index: 5;
+        }
+
+        #startBtn:hover {
+            background: linear-gradient(135deg, #3182ce, #2c5aa0);
+            box-shadow: 0 15px 35px rgba(66, 153, 225, 0.5);
+        }
+
+        #endScreen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            border: 3px solid #4299e1;
+            border-radius: 15px;
+            padding: 40px;
+            width: 450px;
+            text-align: center;
+            display: none;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+            -webkit-backdrop-filter: blur(15px);
+            backdrop-filter: blur(15px);
+        }
+
+        #endScreen h2 {
+            font-size: 28px;
+            margin-bottom: 20px;
+            color: #2d3748;
+        }
+
+        #endScreen button {
+            background: linear-gradient(135deg, #4299e1, #3182ce);
+            color: white;
+            font-weight: bold;
+            margin-top: 20px;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 16px;
+            box-shadow: 0 4px 15px rgba(66, 153, 225, 0.3);
+        }
+
+        #endScreen button:hover {
+            background: linear-gradient(135deg, #3182ce, #2c5aa0);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(66, 153, 225, 0.4);
+        }
+
+        .feedback {
+            position: absolute;
+            font-size: 28px;
+            font-weight: bold;
+            animation: floatUp 1.5s forwards;
+            z-index: 5;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        @keyframes floatUp {
+            0% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+
+            50% {
+                opacity: 1;
+                transform: translateY(-25px) scale(1.1);
+            }
+
+            100% {
+                opacity: 0;
+                transform: translateY(-50px) scale(1.2);
+            }
+        }
+
+        #instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            color: #2d3748;
+            font-size: 16px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+        }
+
+        #controls-info {
+            position: absolute;
+            bottom: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            color: #4299e1;
+            font-size: 14px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 8px 15px;
+            border-radius: 6px;
+            border: 1px solid #4299e1;
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+        }
+
+        .goal-active {
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(72, 187, 120, 0.7);
+            }
+
+            70% {
+                transform: scale(1.05);
+                box-shadow: 0 0 0 15px rgba(72, 187, 120, 0);
+            }
+
+            100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(72, 187, 120, 0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="game-container">
+        <canvas id="game"></canvas>
+        <div id="hud">
+            <div>Pontuação: <span id="score">0</span></div>
+            <div>Vidas: <span id="lives"></span></div>
+            <div>Tempo: <span id="timer">00:00</span></div>
+        </div>
+        <div id="progress">Prompts: <span id="promptsCollected">0</span>/<span id="totalPrompts">0</span></div>
+        <div id="questionBox">
+            <div id="questionText"></div>
+            <button onclick="answer(true)">✔ Verdadeiro</button>
+            <button onclick="answer(false)">✖ Falso</button>
+        </div>
+        <button id="startBtn">Começar Missão IA</button>
+        <div id="endScreen">
+            <h2>Missão Concluída!</h2>
+            <p id="finalScore"></p>
+            <button onclick="location.reload()">Jogar Novamente</button>
+        </div>
+        <div id="instructions">
+            Use as setas ← → para mover e ↑ para pular | Espaço também funciona para pular
+        </div>
+        <div id="controls-info">
+            Controles responsivos ativados!
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("game");
+        const ctx = canvas.getContext("2d");
+        const hudScore = document.getElementById("score");
+        const livesContainer = document.getElementById("lives");
+        const promptsCollected = document.getElementById("promptsCollected");
+        const totalPrompts = document.getElementById("totalPrompts");
+        const startBtn = document.getElementById("startBtn");
+        const qBox = document.getElementById("questionBox");
+        const qText = document.getElementById("questionText");
+        const endScreen = document.getElementById("endScreen");
+        const finalScore = document.getElementById("finalScore");
+        const hudTimer = document.getElementById("timer");
+
+        // Configurar canvas para ocupar toda a área do container
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+
+        // Configurações do jogo (agora dinâmicas baseadas no tamanho do canvas)
+        let player = { x: 0, y: 0, w: 50, h: 50, dy: 0, grounded: false, speed: 6 };
+        let gravity = 0.8;
+        let score = 0;
+        let lives = 3;
+        let keys = {};
+        let gameRunning = false;
+        let gameOver = false;
+        let collectedPrompts = 0;
+        let isAskingQuestion = false;
+        let allQuestionsAnswered = false;
+        let gameStartTime = 0;
+        let finalElapsedMs = 0;
+
+        // Objetos do jogo (serão inicializados com base no tamanho do canvas)
+        let goal = {};
+        let platforms = [];
+        let items = [];
+        let enemies = [];
+
+        // Perguntas sobre IA
+        const questions = [
+            { text: "IA generativa cria conteúdo novo?", answer: true },
+            { text: "Alucinação é quando a IA mente?", answer: true },
+            { text: "Prompt é o modelo de IA?", answer: false },
+            { text: "Machine Learning é um tipo de IA?", answer: true },
+            { text: "ChatGPT é um exemplo de IA forte?", answer: false },
+            { text: "IA pode ter consciência?", answer: false },
+            { text: "Redes neurais são inspiradas no cérebro humano?", answer: true },
+            { text: "IA pode substituir completamente humanos?", answer: false },
+            { text: "Deep Learning usa redes neurais profundas?", answer: true },
+            { text: "IA pode sentir emoções?", answer: false }
+        ];
+
+        // Imagens (usaremos emojis e símbolos como placeholders)
+        const images = {
+            player: "🤖",
+            item: "💡",
+            enemy: "🦠",
+            life: "❤️",
+            goal: "🛰️"
+        };
+
+        function initGame() {
+            // Configurar objetos baseados no tamanho do canvas
+            const canvasWidth = canvas.width;
+            const canvasHeight = canvas.height;
+
+            // Resetar estado do jogo
+            player = {
+                x: canvasWidth * 0.05,
+                y: canvasHeight * 0.7,
+                w: canvasWidth * 0.04,
+                h: canvasWidth * 0.04,
+                dy: 0,
+                grounded: false,
+                speed: canvasWidth * 0.006
+            };
+
+            score = 0;
+            lives = 3;
+            collectedPrompts = 0;
+            gameRunning = false;
+            gameOver = false;
+            isAskingQuestion = false;
+            allQuestionsAnswered = false;
+
+            // Configurar goal
+            goal = {
+                x: canvasWidth * 0.95,
+                y: canvasHeight * 0.7,
+                w: canvasWidth * 0.02,
+                h: canvasHeight * 0.12
+            };
+
+            // Configurar plataformas
+            platforms = [
+                { x: 0, y: canvasHeight * 0.85, w: canvasWidth, h: canvasHeight * 0.15 },
+                { x: canvasWidth * 0.2, y: canvasHeight * 0.6, w: canvasWidth * 0.12, h: canvasHeight * 0.02 },
+                { x: canvasWidth * 0.4, y: canvasHeight * 0.45, w: canvasWidth * 0.12, h: canvasHeight * 0.02 },
+                { x: canvasWidth * 0.6, y: canvasHeight * 0.6, w: canvasWidth * 0.12, h: canvasHeight * 0.02 },
+                { x: canvasWidth * 0.75, y: canvasHeight * 0.7, w: canvasWidth * 0.1, h: canvasHeight * 0.02 }
+            ];
+
+            // Gerar itens (perguntas) com espaçamento amigável por plataforma
+            items = [];
+            const usedIndices = new Set();
+            const numItems = 5;
+            const itemsByPlatform = new Map(); // platformIndex -> array de xs
+            const minItemSpacing = canvasWidth * 0.08;
+            for (let i = 0; i < numItems; i++) {
+                let randomIndex;
+                do {
+                    randomIndex = Math.floor(Math.random() * questions.length);
+                } while (usedIndices.has(randomIndex));
+                usedIndices.add(randomIndex);
+
+                // Plataforma aleatória (inclui o chão)
+                let platformIndex = Math.floor(Math.random() * (platforms.length));
+                const sizeMargin = canvasWidth * 0.05;
+                let placed = false;
+                for (let tries = 0; tries < 20 && !placed; tries++) {
+                    const platform = platforms[platformIndex];
+                    const minX = platform.x + 10;
+                    const maxX = platform.x + Math.max(12, platform.w - sizeMargin);
+                    const candidateX = minX + Math.random() * (maxX - minX);
+
+                    const samePlatXs = itemsByPlatform.get(platformIndex) || [];
+                    const farEnough = samePlatXs.every(px => Math.abs(px - candidateX) >= minItemSpacing);
+                    if (farEnough) {
+                        items.push({
+                            x: candidateX,
+                            y: platform.y - 30,
+                            collected: false,
+                            ...questions[randomIndex]
+                        });
+                        itemsByPlatform.set(platformIndex, [...samePlatXs, candidateX]);
+                        placed = true;
+                    } else {
+                        // tenta outra plataforma
+                        platformIndex = Math.floor(Math.random() * (platforms.length));
+                    }
+                }
+
+                // fallback simples se não posicionou
+                if (!placed) {
+                    const platform = platforms[platformIndex];
+                    items.push({
+                        x: platform.x + platform.w / 2,
+                        y: platform.y - 30,
+                        collected: false,
+                        ...questions[randomIndex]
+                    });
+                    const samePlatXs = itemsByPlatform.get(platformIndex) || [];
+                    itemsByPlatform.set(platformIndex, [...samePlatXs, platform.x + platform.w / 2]);
+                }
+            }
+
+            // Inimigos com distância mínima das perguntas e entre si (estáticos)
+            enemies = [];
+            const numEnemies = 4;
+            const enemyItemMinDist = canvasWidth * 0.12;
+            const enemyEnemyMinDist = canvasWidth * 0.10;
+            const size = canvasWidth * 0.03;
+            const startForbiddenUntilX = canvasWidth * 0.20; // evita inimigo muito perto do início
+            for (let i = 0; i < numEnemies; i++) {
+                let placed = false;
+                let platformIndex = Math.floor(Math.random() * (platforms.length));
+                for (let tries = 0; tries < 30 && !placed; tries++) {
+                    const platform = platforms[platformIndex];
+                    const minX = platform.x + 10;
+                    const maxX = platform.x + Math.max(12, platform.w - size);
+                    const candidateX = minX + Math.random() * (maxX - minX);
+
+                    // Evita região inicial
+                    if (candidateX < startForbiddenUntilX) {
+                        platformIndex = Math.floor(Math.random() * (platforms.length));
+                        continue;
+                    }
+
+                    // Distância de itens na mesma plataforma
+                    const itemXs = itemsByPlatform.get(platformIndex) || [];
+                    const farFromItems = itemXs.every(px => Math.abs(px - candidateX) >= enemyItemMinDist);
+
+                    // Distância de outros inimigos na mesma plataforma
+                    const enemyXsSamePlatform = enemies.filter(e => e.platform === platformIndex).map(e => e.x);
+                    const farFromEnemies = enemyXsSamePlatform.every(ex => Math.abs(ex - candidateX) >= enemyEnemyMinDist);
+
+                    if (farFromItems && farFromEnemies) {
+                        enemies.push({
+                            x: candidateX,
+                            y: platform.y - 30,
+                            w: size,
+                            h: size,
+                            dir: 0,
+                            speed: 0,
+                            platform: platformIndex
+                        });
+                        placed = true;
+                    } else {
+                        // tenta outra plataforma
+                        platformIndex = Math.floor(Math.random() * (platforms.length));
+                    }
+                }
+
+                // fallback: posiciona no meio da plataforma escolhida
+                if (!placed) {
+                    const platform = platforms[platformIndex];
+                    enemies.push({
+                        x: platform.x + platform.w * 0.65,
+                        y: platform.y - 30,
+                        w: size,
+                        h: size,
+                        dir: 0,
+                        speed: 0,
+                        platform: platformIndex
+                    });
+                }
+            }
+
+            // Atualizar HUD
+            hudScore.textContent = score;
+            updateLives();
+            totalPrompts.textContent = items.length;
+            promptsCollected.textContent = collectedPrompts;
+            hudTimer.textContent = "00:00";
+        }
+
+        function updateLives() {
+            livesContainer.innerHTML = '';
+            for (let i = 0; i < lives; i++) {
+                const life = document.createElement('span');
+                life.className = 'life';
+                life.textContent = images.life;
+                livesContainer.appendChild(life);
+            }
+        }
+
+        function drawGame() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Fundo limpo com gradiente suave
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, "#4facfe");
+            gradient.addColorStop(1, "#00f2fe");
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Plataformas com design limpo
+            platforms.forEach(p => {
+                // Cor principal das plataformas
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(p.x, p.y, p.w, p.h);
+
+                // Sombra suave
+                ctx.strokeStyle = "#e2e8f0";
+                ctx.lineWidth = 2;
+                ctx.strokeRect(p.x, p.y, p.w, p.h);
+
+                // Detalhe sutil
+                ctx.fillStyle = "#f7fafc";
+                const detailWidth = canvas.width * 0.015;
+                for (let i = p.x + 8; i < p.x + p.w; i += detailWidth + 10) {
+                    ctx.fillRect(i, p.y + 6, detailWidth, 4);
+                }
+            });
+
+            // Player (emoji de robô) - Sólido e bem visível
+            ctx.font = `${player.w}px Arial`;
+            ctx.fillStyle = "#000000";
+            ctx.fillText(images.player, player.x, player.y + player.h);
+
+            // Sombra suave do player
+            ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
+            ctx.fillRect(player.x + 8, player.y + player.h, player.w - 16, 8);
+
+            // Inimigos (emoji de vírus) - Mais sólidos e visíveis
+            enemies.forEach(e => {
+                ctx.font = `${e.w}px Arial`;
+                ctx.fillStyle = "#000000"; // Cor sólida preta para melhor contraste
+                ctx.fillText(images.enemy, e.x, e.y + e.h);
+
+                // Sombra mais definida
+                ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+                ctx.fillRect(e.x + 6, e.y + e.h, e.w - 12, 6);
+            });
+
+            // Itens (emoji de lâmpada) - Mais sólidos e brilhantes
+            items.forEach(i => {
+                if (!i.collected) {
+                    const itemSize = canvas.width * 0.03;
+                    ctx.font = `${itemSize}px Arial`;
+                    ctx.fillStyle = "#000000"; // Cor sólida preta
+                    ctx.fillText(images.item, i.x, i.y + itemSize / 2);
+
+                    // Brilho mais sólido e visível
+                    ctx.strokeStyle = "rgba(255, 215, 0, 0.8)";
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(i.x + itemSize / 2, i.y, itemSize * 0.8, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    // Efeito de brilho interno
+                    ctx.fillStyle = "rgba(255, 255, 0, 0.3)";
+                    ctx.beginPath();
+                    ctx.arc(i.x + itemSize / 2, i.y, itemSize * 0.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            // Meta como emoji cibernético
+            const goalEmojiSize = Math.max(goal.w * 2, canvas.width * 0.04);
+            ctx.font = `${goalEmojiSize}px Arial`;
+            ctx.fillStyle = "#000000";
+            ctx.fillText(images.goal, goal.x, goal.y + goal.h);
+
+            // Efeito especial quando a meta está ativa
+            if (allQuestionsAnswered) {
+                ctx.strokeStyle = "#48bb78";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(goal.x + goal.w / 2, goal.y + goal.h / 2, goal.w * 1.8, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Brilho pulsante mais suave
+                const pulseSize = Math.sin(Date.now() / 250) * 8;
+                ctx.fillStyle = "rgba(72, 187, 120, 0.2)";
+                ctx.beginPath();
+                ctx.arc(goal.x + goal.w / 2, goal.y + goal.h / 2, goal.w * 1.8 + pulseSize, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function updateGame() {
+            if (!gameRunning) return;
+
+            // Movimento responsivo
+            if (!isAskingQuestion) {
+                if (keys["ArrowRight"] || keys["d"] || keys["D"]) {
+                    player.x += player.speed;
+                }
+                if (keys["ArrowLeft"] || keys["a"] || keys["A"]) {
+                    player.x -= player.speed;
+                }
+
+                // Limitar player dentro da tela
+                if (player.x < 0) player.x = 0;
+                if (player.x + player.w > canvas.width) player.x = canvas.width - player.w;
+            }
+
+            // Gravidade
+            player.y += player.dy;
+            player.dy += gravity;
+            player.grounded = false;
+
+            // Colisão com plataformas
+            platforms.forEach(p => {
+                if (player.x < p.x + p.w && player.x + player.w > p.x &&
+                    player.y + player.h > p.y && player.y < p.y + p.h &&
+                    player.dy > 0) {
+                    player.y = p.y - player.h;
+                    player.dy = 0;
+                    player.grounded = true;
+                }
+            });
+
+            // Movimento dos inimigos
+            enemies.forEach(e => {
+                // Inimigos estáticos (sem movimento)
+                if (collide(player, e)) {
+                    loseLife();
+                }
+            });
+
+            // Coleta de itens
+            if (!isAskingQuestion) {
+                items.forEach(i => {
+                    if (!i.collected && Math.abs(player.x - i.x) < 30 && Math.abs(player.y - i.y) < 30) {
+                        i.collected = true;
+                        collectedPrompts++;
+                        promptsCollected.textContent = collectedPrompts;
+                        askQuestion(i);
+                    }
+                });
+            }
+
+            // Verificar se todas as perguntas foram respondidas
+            checkAllQuestionsAnswered();
+
+            // Atualizar cronômetro
+            const now = performance.now();
+            const elapsedMs = now - gameStartTime;
+            updateTimer(elapsedMs);
+
+            // Verificar colisão com a meta
+            if (allQuestionsAnswered && collide(player, goal)) {
+                finalElapsedMs = elapsedMs;
+                gameOverScreen(true);
+                return;
+            }
+
+            drawGame();
+            requestAnimationFrame(updateGame);
+        }
+
+        function checkAllQuestionsAnswered() {
+            const allCollected = items.every(item => item.collected);
+
+            if (allCollected && !allQuestionsAnswered) {
+                allQuestionsAnswered = true;
+                showFeedback("Todas as perguntas respondidas! Vá para a meta!", "#48bb78");
+            }
+        }
+
+        function collide(a, b) {
+            return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+        }
+
+        function askQuestion(i) {
+            isAskingQuestion = true;
+            qBox.style.display = "block";
+            qText.textContent = i.text;
+            qBox.dataset.answer = i.answer;
+        }
+
+        function answer(userChoice) {
+            const correct = (userChoice.toString() === qBox.dataset.answer);
+
+            // Feedback visual
+            showFeedback(correct ? "+10" : "-5", correct ? "#48bb78" : "#e53e3e");
+
+            if (correct) {
+                score += 10;
+            } else {
+                score -= 5;
+            }
+
+            hudScore.textContent = score;
+            qBox.style.display = "none";
+            isAskingQuestion = false;
+
+            // Limpar as teclas pressionadas durante a pergunta
+            keys = {};
+        }
+
+        function showFeedback(text, color) {
+            const feedback = document.createElement('div');
+            feedback.className = 'feedback';
+            feedback.textContent = text;
+            feedback.style.color = color;
+            feedback.style.left = (player.x + player.w / 2) + 'px';
+            feedback.style.top = (player.y - 20) + 'px';
+            document.querySelector('.game-container').appendChild(feedback);
+
+            setTimeout(() => {
+                feedback.remove();
+            }, 1500);
+        }
+
+        function loseLife() {
+            lives--;
+            updateLives();
+
+            if (lives <= 0) {
+                gameOverScreen(false);
+            } else {
+                player.x = canvas.width * 0.05;
+                player.y = canvas.height * 0.7;
+                player.dy = 0;
+                showFeedback("Perdeu vida!", "#e53e3e");
+            }
+        }
+
+        function gameOverScreen(win = false) {
+            gameRunning = false;
+            gameOver = true;
+            endScreen.style.display = "block";
+
+            if (win) {
+                const bonus = lives * 20;
+                const totalScore = score + bonus;
+
+                finalScore.innerHTML = `
+      Missão cumprida!<br>
+      Pontuação: ${score}<br>
+      Bônus por vidas: +${bonus}<br>
+      Tempo: ${formatTime(finalElapsedMs)}<br>
+      <strong>Pontuação Total: ${totalScore}</strong>
+    `;
+                finalScore.style.color = "#48bb78";
+            } else {
+                // Se perder, também mostra o tempo decorrido até o momento
+                const now = performance.now();
+                finalElapsedMs = finalElapsedMs || (gameStartTime ? (now - gameStartTime) : 0);
+                finalScore.textContent = `Você foi pego! Pontuação: ${score} | Tempo: ${formatTime(finalElapsedMs)}`;
+                finalScore.style.color = "#e53e3e";
+            }
+        }
+
+        function updateTimer(ms) {
+            hudTimer.textContent = formatTime(ms);
+        }
+
+        function formatTime(ms) {
+            const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        // Controles responsivos
+        document.addEventListener("keydown", e => {
+            if (isAskingQuestion) return;
+
+            keys[e.key] = true;
+
+            if ((e.key === "ArrowUp" || e.key === " " || e.key === "w" || e.key === "W") && player.grounded) {
+                player.dy = -15;
+            }
+        });
+
+        document.addEventListener("keyup", e => {
+            if (isAskingQuestion) return;
+            keys[e.key] = false;
+        });
+
+        // Redimensionar canvas
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            if (gameRunning) {
+                initGame();
+            }
+        });
+
+        // Iniciar jogo
+        startBtn.addEventListener("click", () => {
+            startBtn.style.display = "none";
+            resizeCanvas();
+            initGame();
+            gameRunning = true;
+            gameStartTime = performance.now();
+            updateGame();
+        });
+
+        // Inicializar
+        resizeCanvas();
+        updateLives();
+
+        // Esconder mensagem de controles
+        setTimeout(() => {
+            document.getElementById('controls-info').style.display = 'none';
+        }, 4000);
+    </script>
+</body>
+
+</html>

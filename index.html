@@ -323,6 +323,7 @@
         const endScreen = document.getElementById("endScreen");
         const finalScore = document.getElementById("finalScore");
         const hudTimer = document.getElementById("timer");
+        let sound = null;
 
         // Configurar canvas para ocupar toda a área do container
         function resizeCanvas() {
@@ -343,6 +344,11 @@
         let allQuestionsAnswered = false;
         let gameStartTime = 0;
         let finalElapsedMs = 0;
+        // Responsividade de pulo
+        const coyoteTimeMs = 120; // tolerância após sair do chão
+        const jumpBufferMs = 120; // tolerância antes de tocar o chão
+        let lastGroundedAt = 0;
+        let lastJumpPressedAt = -Infinity;
 
         // Objetos do jogo (serão inicializados com base no tamanho do canvas)
         let goal = {};
@@ -538,6 +544,50 @@
             hudTimer.textContent = "00:00";
         }
 
+        // Áudio - motor simples usando Web Audio API
+        class SoundEngine {
+            constructor() {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new Ctx();
+            }
+            resume() {
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            }
+            tone({ freq = 440, type = 'sine', durationMs = 120, gain = 0.08, attack = 0.01, decay = 0.1 }) {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const amp = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                amp.gain.setValueAtTime(0.0001, now);
+                amp.gain.exponentialRampToValueAtTime(gain, now + attack);
+                amp.gain.exponentialRampToValueAtTime(0.0001, now + attack + decay);
+                osc.connect(amp).connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + durationMs / 1000);
+            }
+            sweep({ start = 600, end = 200, type = 'triangle', durationMs = 220, gain = 0.06 }) {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const amp = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(Math.max(40, start), now);
+                osc.frequency.exponentialRampToValueAtTime(Math.max(40, end), now + durationMs / 1000);
+                amp.gain.setValueAtTime(gain, now);
+                amp.gain.exponentialRampToValueAtTime(0.0001, now + durationMs / 1000);
+                osc.connect(amp).connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + durationMs / 1000);
+            }
+            jump() { this.tone({ freq: 640, type: 'square', durationMs: 120, gain: 0.06 }); }
+            collect() { this.tone({ freq: 900, type: 'sine', durationMs: 120, gain: 0.08 }); }
+            correct() { this.tone({ freq: 880, type: 'triangle', durationMs: 120, gain: 0.08 }); this.tone({ freq: 1320, type: 'triangle', durationMs: 140, gain: 0.07 }); }
+            wrong() { this.sweep({ start: 220, end: 120, type: 'sawtooth', durationMs: 220, gain: 0.05 }); }
+            lose() { this.sweep({ start: 300, end: 90, type: 'sawtooth', durationMs: 260, gain: 0.06 }); }
+            win() { this.tone({ freq: 784, type: 'triangle', durationMs: 140, gain: 0.08 }); this.tone({ freq: 988, type: 'triangle', durationMs: 160, gain: 0.08 }); this.tone({ freq: 1319, type: 'triangle', durationMs: 180, gain: 0.07 }); }
+            start() { this.tone({ freq: 600, type: 'square', durationMs: 90, gain: 0.07 }); this.tone({ freq: 900, type: 'square', durationMs: 120, gain: 0.07 }); }
+        }
+
         function updateLives() {
             livesContainer.innerHTML = '';
             for (let i = 0; i < lives; i++) {
@@ -604,19 +654,6 @@
                     ctx.font = `${itemSize}px Arial`;
                     ctx.fillStyle = "#000000"; // Cor sólida preta
                     ctx.fillText(images.item, i.x, i.y + itemSize / 2);
-
-                    // Brilho mais sólido e visível
-                    ctx.strokeStyle = "rgba(255, 215, 0, 0.8)";
-                    ctx.lineWidth = 3;
-                    ctx.beginPath();
-                    ctx.arc(i.x + itemSize / 2, i.y, itemSize * 0.8, 0, Math.PI * 2);
-                    ctx.stroke();
-
-                    // Efeito de brilho interno
-                    ctx.fillStyle = "rgba(255, 255, 0, 0.3)";
-                    ctx.beginPath();
-                    ctx.arc(i.x + itemSize / 2, i.y, itemSize * 0.5, 0, Math.PI * 2);
-                    ctx.fill();
                 }
             });
 
@@ -676,6 +713,24 @@
                 }
             });
 
+            // Atualiza tempo de contato com o chão (coyote time)
+            const nowTime = performance.now();
+            if (player.grounded) {
+                lastGroundedAt = nowTime;
+            }
+
+            // Aplica jump buffer/coyote time para pulo mais imediato
+            if (!isAskingQuestion) {
+                const canUseBufferedJump = (nowTime - lastJumpPressedAt) <= jumpBufferMs;
+                const withinCoyote = (nowTime - lastGroundedAt) <= coyoteTimeMs;
+                if (canUseBufferedJump && withinCoyote) {
+                    player.dy = -15;
+                    if (sound) sound.jump();
+                    lastJumpPressedAt = -Infinity; // consome o buffer
+                    player.grounded = false;
+                }
+            }
+
             // Movimento dos inimigos
             enemies.forEach(e => {
                 // Inimigos estáticos (sem movimento)
@@ -691,6 +746,7 @@
                         i.collected = true;
                         collectedPrompts++;
                         promptsCollected.textContent = collectedPrompts;
+                        if (sound) sound.collect();
                         askQuestion(i);
                     }
                 });
@@ -741,6 +797,10 @@
             // Feedback visual
             showFeedback(correct ? "+10" : "-5", correct ? "#48bb78" : "#e53e3e");
 
+            if (sound) {
+                if (correct) sound.correct(); else sound.wrong();
+            }
+
             if (correct) {
                 score += 10;
             } else {
@@ -781,6 +841,7 @@
                 player.dy = 0;
                 showFeedback("Perdeu vida!", "#e53e3e");
             }
+            if (sound) sound.lose();
         }
 
         function gameOverScreen(win = false) {
@@ -790,16 +851,21 @@
 
             if (win) {
                 const bonus = lives * 20;
-                const totalScore = score + bonus;
+                // Bônus por tempo: até +60 se concluir em 30s; zera após 90s
+                const seconds = Math.floor(finalElapsedMs / 1000);
+                const timeBonus = Math.max(0, 60 - Math.max(0, seconds - 30));
+                const totalScore = score + bonus + timeBonus;
 
                 finalScore.innerHTML = `
       Missão cumprida!<br>
       Pontuação: ${score}<br>
       Bônus por vidas: +${bonus}<br>
+      Bônus por tempo: +${timeBonus}<br>
       Tempo: ${formatTime(finalElapsedMs)}<br>
       <strong>Pontuação Total: ${totalScore}</strong>
     `;
                 finalScore.style.color = "#48bb78";
+                if (sound) sound.win();
             } else {
                 // Se perder, também mostra o tempo decorrido até o momento
                 const now = performance.now();
@@ -823,16 +889,26 @@
         // Controles responsivos
         document.addEventListener("keydown", e => {
             if (isAskingQuestion) return;
+            const controlKeys = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " ", "w", "W", "a", "A", "s", "S", "d", "D"]; 
+            if (controlKeys.includes(e.key)) e.preventDefault();
 
             keys[e.key] = true;
 
-            if ((e.key === "ArrowUp" || e.key === " " || e.key === "w" || e.key === "W") && player.grounded) {
-                player.dy = -15;
+            if (e.key === "ArrowUp" || e.key === " " || e.key === "w" || e.key === "W") {
+                lastJumpPressedAt = performance.now();
+                // Tenta pulo imediato se já estiver no chão
+                if (player.grounded) {
+                    player.dy = -15;
+                    if (sound) sound.jump();
+                    lastJumpPressedAt = -Infinity; // já executou o pulo
+                }
             }
         });
 
         document.addEventListener("keyup", e => {
             if (isAskingQuestion) return;
+            const controlKeys = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " ", "w", "W", "a", "A", "s", "S", "d", "D"]; 
+            if (controlKeys.includes(e.key)) e.preventDefault();
             keys[e.key] = false;
         });
 
@@ -851,6 +927,9 @@
             initGame();
             gameRunning = true;
             gameStartTime = performance.now();
+            if (!sound) sound = new SoundEngine();
+            sound.resume();
+            sound.start();
             updateGame();
         });
 
